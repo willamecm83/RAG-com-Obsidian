@@ -36,8 +36,6 @@ class App(ctk.CTk):
 
         self.title("ObsidianRAG")
         self.geometry("900x600")
-        ctk.set_appearance_mode("dark")
-        ctk.set_default_color_theme("blue")
 
         self._build_layout()
         self._build_sidebar()

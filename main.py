@@ -1,9 +1,13 @@
 """Ponto de entrada da aplicação ObsidianRAG."""
+import customtkinter as ctk
+
 from obsidianrag.app import App
 from obsidianrag.config import Config
 
 
 def main() -> None:
+    ctk.set_appearance_mode("dark")
+    ctk.set_default_color_theme("blue")
     config = Config()
     app = App(config=config)
     app.mainloop()
