@@ -14,4 +14,9 @@ Run typechecking regularly, single test files regularly, and the full test suite
 
 Once done, call the Skill tool with "code-review" to review the work.
 
-Commit your work to the current branch.
+Commit your work to the current branch following this strict standard:
+- Format: `<type>: <short description>` (or `<type>(<scope>): <short description>` if scope is necessary)
+- Types allowed: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf` (in English)
+- Write the description in Brazilian Portuguese (lowercase, no period at the end)
+- Example: `feat: configuração da aplicação env e main.py`
+- Do not commit unstaged or unintended debug files
