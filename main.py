@@ -1,4 +1,10 @@
 """Ponto de entrada da aplicação ObsidianRAG."""
+import sys
+from pathlib import Path
+
+# Garante que o diretório src/ esteja acessível no PYTHONPATH
+sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
+
 import customtkinter as ctk
 
 from obsidianrag.app import App
