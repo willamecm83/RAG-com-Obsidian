@@ -1,7 +1,7 @@
 ---
 name: implement
-description: "Implement a piece of work based on a spec or set of tickets."
-disable-model-invocation: true
+description: Implement a piece of work based on a spec or set of tickets.
+disable-model-invocation: false
 ---
 
 Implement the work described by the user in the spec or tickets.
@@ -16,9 +16,4 @@ Before committing, call the Skill tool with "clean-arch" (or read `.agents/skill
 
 Once done, call the Skill tool with "code-review" to review the work.
 
-Commit your work to the current branch following this strict standard:
-- Format: `<type>: <short description>` (or `<type>(<scope>): <short description>` if scope is necessary)
-- Types allowed: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf` (in English)
-- Write the description in Brazilian Portuguese (lowercase, no period at the end)
-- Example: `feat: configuração da aplicação env e main.py`
-- Do not commit unstaged or unintended debug files
+Finally, call the Skill tool with "commit" (or read `.agents/skills/commit/SKILL.md` / `~/.gemini/antigravity/skills/commit/SKILL.md`) to verify the branch and commit your work.
