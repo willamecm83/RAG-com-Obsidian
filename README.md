@@ -30,6 +30,8 @@ cp .env.example .env
 # Edite .env e preencha API_KEY e MODEL
 ```
 
+> ℹ️ **Modelo de Embeddings**: Na primeira execução da geração de embeddings (ou ao rodar os testes de embeddings), a biblioteca `sentence-transformers` fará automaticamente o download do modelo `all-MiniLM-L6-v2` (~90 MB) para o cache local.
+
 ## Execução
 
 ```bash
