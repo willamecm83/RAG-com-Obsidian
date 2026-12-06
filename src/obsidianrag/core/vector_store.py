@@ -5,6 +5,7 @@ Nenhuma lógica de UI deve residir neste módulo.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional, Protocol
@@ -72,16 +73,26 @@ class VectorStore:
             metadata={"hnsw:space": "cosine"},
         )
 
-    def index_vault(self, vault_path: str | Path) -> IndexSummary:
+    def index_vault(
+        self,
+        vault_path: str | Path,
+        on_progress: Optional[Callable[[int, int], None]] = None,
+    ) -> IndexSummary:
         """Indexa todas as notas `.md` do Cofre com detecção de mudanças via SHA-256."""
+        md_files = sorted(
+            p for p in Path(vault_path).resolve().rglob("*.md") if p.is_file()
+        )
+        total = len(md_files)
         indexed = 0
         skipped = 0
 
-        for md_path in sorted(Path(vault_path).resolve().rglob("*.md")):
+        for processed, md_path in enumerate(md_files, start=1):
             if self._index_note(md_path):
                 indexed += 1
             else:
                 skipped += 1
+            if on_progress is not None:
+                on_progress(processed, total)
 
         return IndexSummary(indexed=indexed, skipped=skipped)
 
@@ -171,6 +182,23 @@ def _to_relevant_result(
         similarity=similarity,
         metadata=dict(metadata or {}),
     )
+
+
+def has_existing_database(
+    db_path: str | Path = "chroma_db",
+    collection_name: str = "obsidian_notes",
+) -> bool:
+    """Retorna True se o diretório do Banco Vetorial existir e possuir Documentos."""
+    path = Path(db_path)
+    if not path.is_dir() or not any(path.iterdir()):
+        return False
+
+    try:
+        client = chromadb.PersistentClient(path=str(path))
+        collection = client.get_collection(name=collection_name)
+        return collection.count() > 0
+    except Exception:
+        return False
 
 
 def _sha256_hex(content: str) -> str:

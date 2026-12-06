@@ -14,6 +14,7 @@ from obsidianrag.core.vector_store import (
     RelevantResult,
     VectorStore,
     VectorStoreConfig,
+    has_existing_database,
 )
 
 
@@ -144,6 +145,27 @@ class TestVectorStoreIndexing:
         expected_hash = hashlib.sha256(b"Vers\xc3\xa3o 2").hexdigest()
         assert stored["metadatas"][0]["content_hash"] == expected_hash
 
+    def test_index_vault_reporta_progresso_apenas_para_arquivos_md(
+        self, tmp_path: Path, make_store
+    ):
+        (tmp_path / "nota_1.md").write_text("# Nota 1", encoding="utf-8")
+        sub = tmp_path / "sub"
+        sub.mkdir()
+        (sub / "nota_2.md").write_text("# Nota 2", encoding="utf-8")
+        (tmp_path / "imagem.png").write_bytes(b"\x89PNG")
+        (tmp_path / "documento.pdf").write_bytes(b"%PDF-1.4")
+
+        store, _ = make_store()
+        progress_events: list[tuple[int, int]] = []
+
+        summary = store.index_vault(
+            tmp_path,
+            on_progress=lambda processed, total: progress_events.append((processed, total)),
+        )
+
+        assert summary == IndexSummary(indexed=2, skipped=0)
+        assert progress_events == [(1, 2), (2, 2)]
+
 
 # ---------------------------------------------------------------------------
 # Seam 3: VectorStore.search() — filtro [0.85, 0.99), exclusão e limite 5
@@ -242,3 +264,39 @@ class TestVectorStoreSearch:
         store, _ = make_store({"query": [1.0, 0.0]})
 
         assert store.search("query") == []
+
+
+# ---------------------------------------------------------------------------
+# Seam 4: has_existing_database() — verifica se chroma_db existe e tem dados
+# ---------------------------------------------------------------------------
+
+
+class TestHasExistingDatabase:
+    def test_retorna_falso_sem_criar_diretorio_quando_ausente(self, tmp_path: Path):
+        db_dir = tmp_path / "chroma_db"
+
+        assert has_existing_database(db_dir) is False
+        assert not db_dir.exists()
+
+    def test_retorna_falso_quando_diretorio_existe_mas_sem_documentos(self, tmp_path: Path):
+        db_dir = tmp_path / "chroma_db"
+        VectorStore(
+            embedding_service=FakeEmbeddingService(),
+            config=VectorStoreConfig(db_path=db_dir),
+        )
+
+        assert has_existing_database(db_dir) is False
+
+    def test_retorna_verdadeiro_quando_banco_possui_documentos(self, tmp_path: Path):
+        db_dir = tmp_path / "chroma_db"
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        (vault / "nota.md").write_text("# Nota", encoding="utf-8")
+
+        store = VectorStore(
+            embedding_service=FakeEmbeddingService(),
+            config=VectorStoreConfig(db_path=db_dir),
+        )
+        store.index_vault(vault)
+
+        assert has_existing_database(db_dir) is True

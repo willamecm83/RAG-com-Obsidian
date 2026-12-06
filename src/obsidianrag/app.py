@@ -13,9 +13,21 @@ A sidebar exibe botões emoji; clicar em cada um troca o frame ativo.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+
 import customtkinter as ctk
 
 from obsidianrag.config import Config
+from obsidianrag.core.embeddings import EmbeddingService
+from obsidianrag.core.vector_db_controller import VectorDbDependencies
+from obsidianrag.core.vector_store import (
+    IndexSummary,
+    VectorStore,
+    VectorStoreConfig,
+    has_existing_database,
+)
+from obsidianrag.ui.banco_vetorial_frame import BancoVetorialFrame
 from obsidianrag.ui.configuracoes_frame import ConfiguracoesFrame
 from obsidianrag.ui.placeholder_frame import PlaceholderFrame
 
@@ -81,7 +93,12 @@ class App(ctk.CTk):
         self._frames: dict[str, ctk.CTkFrame] = {}
 
         for _, name in self._SCREENS:
-            if name == "Configurações":
+            if name == "Banco Vetorial":
+                frame = BancoVetorialFrame(
+                    self._content,
+                    deps=self._build_vector_db_dependencies(),
+                )
+            elif name == "Configurações":
                 frame = ConfiguracoesFrame(self._content, config=self._config)
             else:
                 frame = PlaceholderFrame(self._content, label=name)
@@ -89,9 +106,35 @@ class App(ctk.CTk):
             frame.grid(row=0, column=0, sticky="nsew")
             self._frames[name] = frame
 
+    def _build_vector_db_dependencies(self) -> VectorDbDependencies:
+        store_config = VectorStoreConfig()
+        embedding_service = EmbeddingService()
+
+        def _index_vault(
+            vault_path: Path,
+            on_progress: Callable[[int, int], None],
+        ) -> IndexSummary:
+            store = VectorStore(
+                embedding_service=embedding_service,
+                config=store_config,
+            )
+            return store.index_vault(vault_path, on_progress=on_progress)
+
+        return VectorDbDependencies(
+            check_db_exists=lambda: has_existing_database(
+                db_path=store_config.db_path,
+                collection_name=store_config.collection_name,
+            ),
+            get_vault_path=lambda: self._config.vault_path,
+            index_vault=_index_vault,
+        )
+
     # ------------------------------------------------------------------
     # Navegação
     # ------------------------------------------------------------------
 
     def _show_screen(self, name: str) -> None:
-        self._frames[name].tkraise()
+        frame = self._frames[name]
+        if hasattr(frame, "on_show"):
+            frame.on_show()
+        frame.tkraise()
