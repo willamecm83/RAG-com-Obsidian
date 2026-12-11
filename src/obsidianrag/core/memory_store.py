@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-_WIKILINK_PATTERN = re.compile(r"\[\[(.+?)\]\]\s+(.+)")
+_WIKILINK_PATTERN = re.compile(
+    r"\[\[([^\[\]]+)\]\][^\S\r\n]+(?!\[\[)(\S.*?)(?=\s*\[\[|\r?\n|$)"
+)
 _MEMORY_DIR_NAME = ".memorySearch"
 
 
