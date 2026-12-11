@@ -20,15 +20,18 @@ import customtkinter as ctk
 
 from obsidianrag.config import Config
 from obsidianrag.core.embeddings import EmbeddingService
+from obsidianrag.core.home_controller import HomeDependencies
 from obsidianrag.core.vector_db_controller import VectorDbDependencies
 from obsidianrag.core.vector_store import (
     IndexSummary,
+    RelevantResult,
     VectorStore,
     VectorStoreConfig,
     has_existing_database,
 )
 from obsidianrag.ui.banco_vetorial_frame import BancoVetorialFrame
 from obsidianrag.ui.configuracoes_frame import ConfiguracoesFrame
+from obsidianrag.ui.home_frame import HomeFrame
 from obsidianrag.ui.placeholder_frame import PlaceholderFrame
 
 
@@ -45,6 +48,8 @@ class App(ctk.CTk):
     def __init__(self, config: Config) -> None:
         super().__init__()
         self._config = config
+        self._store_config = VectorStoreConfig()
+        self._embedding_service = EmbeddingService()
 
         self.title("ObsidianRAG")
         self.geometry("900x600")
@@ -93,7 +98,12 @@ class App(ctk.CTk):
         self._frames: dict[str, ctk.CTkFrame] = {}
 
         for _, name in self._SCREENS:
-            if name == "Banco Vetorial":
+            if name == "Home":
+                frame = HomeFrame(
+                    self._content,
+                    deps=self._build_home_dependencies(),
+                )
+            elif name == "Banco Vetorial":
                 frame = BancoVetorialFrame(
                     self._content,
                     deps=self._build_vector_db_dependencies(),
@@ -106,27 +116,44 @@ class App(ctk.CTk):
             frame.grid(row=0, column=0, sticky="nsew")
             self._frames[name] = frame
 
-    def _build_vector_db_dependencies(self) -> VectorDbDependencies:
-        store_config = VectorStoreConfig()
-        embedding_service = EmbeddingService()
+    def _create_vector_store(self) -> VectorStore:
+        return VectorStore(
+            embedding_service=self._embedding_service,
+            config=self._store_config,
+        )
 
+    def _has_existing_db(self) -> bool:
+        return has_existing_database(
+            db_path=self._store_config.db_path,
+            collection_name=self._store_config.collection_name,
+        )
+
+    def _build_vector_db_dependencies(self) -> VectorDbDependencies:
         def _index_vault(
             vault_path: Path,
             on_progress: Callable[[int, int], None],
         ) -> IndexSummary:
-            store = VectorStore(
-                embedding_service=embedding_service,
-                config=store_config,
+            return self._create_vector_store().index_vault(
+                vault_path, on_progress=on_progress
             )
-            return store.index_vault(vault_path, on_progress=on_progress)
 
         return VectorDbDependencies(
-            check_db_exists=lambda: has_existing_database(
-                db_path=store_config.db_path,
-                collection_name=store_config.collection_name,
-            ),
+            check_db_exists=self._has_existing_db,
             get_vault_path=lambda: self._config.vault_path,
             index_vault=_index_vault,
+        )
+
+    def _build_home_dependencies(self) -> HomeDependencies:
+        def _search_notes(query: str, current_note_path: Path) -> list[RelevantResult]:
+            return self._create_vector_store().search(
+                query, current_note_path=current_note_path
+            )
+
+        return HomeDependencies(
+            get_vault_path=lambda: self._config.vault_path,
+            save_vault_path=self._config.save_vault_path,
+            check_db_exists=self._has_existing_db,
+            search_notes=_search_notes,
         )
 
     # ------------------------------------------------------------------
