@@ -39,6 +39,8 @@ class HomeViewState:
     results: tuple[SearchResultItem, ...] = ()
     is_searching: bool = False
     error_message: str = ""
+    vault_error: str = ""
+    note_error: str = ""
     warning_message: str = ""
     success_message: str = ""
 
@@ -97,18 +99,32 @@ class HomeController:
             return None
 
         cleaned_vault = vault_path.strip()
-        error = self._validate_search_inputs(cleaned_vault, current_note_path)
-        if error is not None:
-            self._emit_search_error(cleaned_vault, error)
+        validation_error = self._validate_search_inputs(cleaned_vault, current_note_path)
+        if validation_error is not None:
+            field, message = validation_error
+            self._emit_search_error(cleaned_vault, message, field=field)
             return None
 
         note_path = Path(current_note_path.strip()).resolve()
         return self._start_search_thread(cleaned_vault, note_path)
 
-    def _emit_search_error(self, vault_path: str, error: str) -> None:
+    def clear_note_error(self) -> None:
+        """Limpa o erro inline da Nota Atual ao usuário editar o campo."""
+        self._on_state_change(
+            HomeViewState(vault_path=self._vault_path, results=self._results)
+        )
+
+    def _emit_search_error(
+        self, vault_path: str, error: str, field: Optional[str] = None
+    ) -> None:
         self._results = ()
         self._on_state_change(
-            HomeViewState(vault_path=vault_path, error_message=error)
+            HomeViewState(
+                vault_path=vault_path,
+                error_message=error,
+                vault_error=error if field == "vault" else "",
+                note_error=error if field == "note" else "",
+            )
         )
 
     def _start_search_thread(
@@ -193,15 +209,15 @@ class HomeController:
         self,
         vault_path: str,
         current_note_path: str,
-    ) -> Optional[str]:
+    ) -> Optional[tuple[Optional[str], str]]:
         vault = vault_path.strip()
         if not vault or not Path(vault).is_dir():
-            return "Caminho do Cofre inválido ou inexistente."
+            return ("vault", "Caminho do Cofre inválido ou inexistente.")
         note = current_note_path.strip()
         if not note or not Path(note).is_file():
-            return "Nota Atual não encontrada."
+            return ("note", "Nota Atual não encontrada.")
         if not self._deps.check_db_exists():
-            return "Banco Vetorial não inicializado. Crie o banco antes de buscar."
+            return (None, "Banco Vetorial não inicializado. Crie o banco antes de buscar.")
         return None
 
 

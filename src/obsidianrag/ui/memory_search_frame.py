@@ -22,6 +22,7 @@ class MemorySearchFrame(ctk.CTkFrame):
     ) -> None:
         super().__init__(parent)
         self._controller = MemorySearchController(deps=deps)
+        self._has_error = False
         self._build_ui()
 
     # ------------------------------------------------------------------
@@ -52,6 +53,8 @@ class MemorySearchFrame(ctk.CTkFrame):
     def _build_input_area(self) -> None:
         self._textbox = ctk.CTkTextbox(self, wrap="word")
         self._textbox.grid(row=2, column=0, padx=20, pady=8, sticky="nsew")
+        self._textbox.bind("<KeyRelease>", self._on_textbox_key_release)
+        self._textbox.bind("<<Paste>>", self._on_textbox_key_release)
 
     def _build_footer(self) -> None:
         self._feedback_label = ctk.CTkLabel(self, text="")
@@ -68,12 +71,17 @@ class MemorySearchFrame(ctk.CTkFrame):
     # Eventos e atualização da UI
     # ------------------------------------------------------------------
 
+    def _on_textbox_key_release(self, _event: object) -> None:
+        if self._has_error:
+            self._apply_state(self._controller.clear_feedback())
+
     def _on_save(self) -> None:
         raw_text = self._textbox.get("1.0", "end-1c")
         state = self._controller.save_memories(raw_text)
         self._apply_state(state)
 
     def _apply_state(self, state: MemorySearchViewState) -> None:
+        self._has_error = bool(state.error_message)
         if state.should_clear_input:
             self._textbox.delete("1.0", "end")
         self._update_feedback(state)

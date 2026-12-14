@@ -214,3 +214,43 @@ class TestHomeControllerWikilinkInjection:
         assert note.read_text(encoding="utf-8") == "Texto original.\n[[Nota A]]\n[[Nota C]]"
         assert states[-1].success_message != ""
         assert states[-1].error_message == ""
+
+
+class TestHomeControllerInlineErrors:
+    def test_erro_cofre_preenche_vault_error_e_limpa_ao_editar_cofre(self, tmp_path: Path):
+        note = tmp_path / "nota.md"
+        note.write_text("conteudo", encoding="utf-8")
+        states: list[HomeViewState] = []
+        controller = HomeController(
+            deps=_make_deps(db_exists=True),
+            on_state_change=states.append,
+        )
+
+        controller.search_related_notes(
+            vault_path=str(tmp_path / "inexistente"),
+            current_note_path=str(note),
+        )
+        assert states[-1].vault_error != ""
+        assert states[-1].note_error == ""
+
+        controller.set_vault_path(str(tmp_path))
+        assert states[-1].vault_error == ""
+        assert states[-1].error_message == ""
+
+    def test_erro_nota_preenche_note_error_e_limpa_ao_editar_nota(self, tmp_path: Path):
+        states: list[HomeViewState] = []
+        controller = HomeController(
+            deps=_make_deps(db_exists=True),
+            on_state_change=states.append,
+        )
+
+        controller.search_related_notes(
+            vault_path=str(tmp_path),
+            current_note_path=str(tmp_path / "nao_existe.md"),
+        )
+        assert states[-1].note_error != ""
+        assert states[-1].vault_error == ""
+
+        controller.clear_note_error()
+        assert states[-1].note_error == ""
+        assert states[-1].error_message == ""
