@@ -299,3 +299,23 @@ class TestVectorDbControllerWithVectorStore:
         assert after_update.status_text == "Banco atualizado com sucesso! 1 notas indexadas."
         assert after_update.show_update_button is True
         assert after_update.show_update_warning is True
+
+
+class TestVectorDbControllerInlineErrors:
+    def test_erro_cofre_ausente_marca_is_error_e_limpa_no_refresh(self):
+        states: list[VectorDbViewState] = []
+        deps = VectorDbDependencies(
+            check_db_exists=lambda: False,
+            get_vault_path=lambda: None,
+            index_vault=_noop_index,
+        )
+        controller = VectorDbController(deps=deps, on_state_change=states.append)
+
+        controller.create_database()
+        assert states[-1].is_error is True
+        assert states[-1].status_text != ""
+
+        refreshed = controller.refresh_state()
+        assert refreshed is not None
+        assert refreshed.is_error is False
+        assert refreshed.status_text == ""

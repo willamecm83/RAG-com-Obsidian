@@ -38,6 +38,7 @@ class VectorDbViewState:
     is_indexing: bool
     progress: float = 0.0
     status_text: str = ""
+    is_error: bool = False
 
     @property
     def show_progress(self) -> bool:
@@ -103,7 +104,9 @@ class VectorDbController:
     def _resolve_vault_path(self) -> Optional[Path]:
         raw_path = self._deps.get_vault_path()
         if not raw_path or not Path(raw_path).is_dir():
-            self._on_state_change(self._build_idle_state(status_text=_MISSING_VAULT_MSG))
+            self._on_state_change(
+                self._build_idle_state(status_text=_MISSING_VAULT_MSG, is_error=True)
+            )
             return None
         return Path(raw_path)
 
@@ -118,7 +121,10 @@ class VectorDbController:
                 status_text=f"Banco {mode.value} com sucesso! {summary.indexed} notas indexadas.",
             )
         except Exception as exc:
-            final_state = self._build_idle_state(status_text=f"Erro ao indexar: {exc}")
+            final_state = self._build_idle_state(
+                status_text=f"Erro ao indexar: {exc}",
+                is_error=True,
+            )
         finally:
             self._is_indexing = False
 
@@ -150,6 +156,7 @@ class VectorDbController:
         self,
         progress: float = 0.0,
         status_text: str = "",
+        is_error: bool = False,
     ) -> VectorDbViewState:
         exists = self._deps.check_db_exists()
         return VectorDbViewState(
@@ -159,4 +166,5 @@ class VectorDbController:
             is_indexing=False,
             progress=progress,
             status_text=status_text,
+            is_error=is_error,
         )

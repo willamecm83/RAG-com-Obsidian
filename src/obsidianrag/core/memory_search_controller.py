@@ -33,6 +33,10 @@ class MemorySearchController:
     def __init__(self, deps: MemorySearchDependencies) -> None:
         self._deps = deps
 
+    def clear_feedback(self) -> MemorySearchViewState:
+        """Retorna estado limpo ao usuário interagir com o campo de entrada."""
+        return MemorySearchViewState()
+
     def save_memories(self, text: str) -> MemorySearchViewState:
         """Valida Cofre e texto, persiste memórias e retorna o novo estado."""
         vault = self._resolve_valid_vault()

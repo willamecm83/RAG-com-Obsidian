@@ -99,3 +99,12 @@ class TestMemorySearchControllerPersistence:
         assert "permissão negada" in state.error_message
         assert state.success_message == ""
         assert state.should_clear_input is False
+
+    def test_clear_feedback_limpa_mensagem_de_erro(self, tmp_path: Path):
+        controller = MemorySearchController(deps=_make_deps(vault_path=str(tmp_path)))
+
+        error_state = controller.save_memories("[[Sem contexto]]")
+        assert error_state.error_message != ""
+
+        cleared_state = controller.clear_feedback()
+        assert cleared_state == MemorySearchViewState()

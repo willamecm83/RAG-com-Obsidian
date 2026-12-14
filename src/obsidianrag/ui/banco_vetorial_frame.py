@@ -115,4 +115,5 @@ class BancoVetorialFrame(ctk.CTkFrame):
     def _update_progress_widgets(self, state: VectorDbViewState) -> None:
         self._progress_bar.grid() if state.show_progress else self._progress_bar.grid_remove()
         self._progress_bar.set(state.progress)
-        self._status_label.configure(text=state.status_text)
+        text_color: str | tuple[str, str] = "red" if state.is_error else ("gray10", "gray90")
+        self._status_label.configure(text=state.status_text, text_color=text_color)

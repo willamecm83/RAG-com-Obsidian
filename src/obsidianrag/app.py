@@ -19,6 +19,7 @@ from pathlib import Path
 import customtkinter as ctk
 
 from obsidianrag.config import Config
+from obsidianrag.core.app_controller import AppController
 from obsidianrag.core.embeddings import EmbeddingService
 from obsidianrag.core.home_controller import HomeDependencies
 from obsidianrag.core.memory_search_controller import MemorySearchDependencies
@@ -36,6 +37,10 @@ from obsidianrag.ui.configuracoes_frame import ConfiguracoesFrame
 from obsidianrag.ui.home_frame import HomeFrame
 from obsidianrag.ui.memory_search_frame import MemorySearchFrame
 from obsidianrag.ui.placeholder_frame import PlaceholderFrame
+from obsidianrag.ui.welcome_frame import WelcomeFrame
+
+_ACTIVE_NAV_COLOR = ("#3B8ED0", "#1F6AA5")
+_INACTIVE_NAV_COLOR = "transparent"
 
 
 class App(ctk.CTk):
@@ -51,6 +56,7 @@ class App(ctk.CTk):
     def __init__(self, config: Config) -> None:
         super().__init__()
         self._config = config
+        self._app_controller = AppController(get_vault_path=lambda: self._config.vault_path)
         self._store_config = VectorStoreConfig()
         self._embedding_service = EmbeddingService()
 
@@ -61,8 +67,7 @@ class App(ctk.CTk):
         self._build_sidebar()
         self._build_content_frames()
 
-        # Exibe a tela inicial (Home)
-        self._show_screen("Home")
+        self._show_initial_screen()
 
     # ------------------------------------------------------------------
     # Layout
@@ -92,6 +97,8 @@ class App(ctk.CTk):
                 width=80,
                 height=60,
                 corner_radius=8,
+                fg_color=_INACTIVE_NAV_COLOR,
+                text_color=("gray10", "gray90"),
                 command=lambda n=name: self._show_screen(n),
             )
             btn.grid(row=idx, column=0, padx=10, pady=(10, 0))
@@ -99,6 +106,9 @@ class App(ctk.CTk):
 
     def _build_content_frames(self) -> None:
         self._frames: dict[str, ctk.CTkFrame] = {}
+
+        self._welcome_frame = WelcomeFrame(self._content)
+        self._welcome_frame.grid(row=0, column=0, sticky="nsew")
 
         for _, name in self._SCREENS:
             frame = self._create_screen_frame(name)
@@ -173,8 +183,23 @@ class App(ctk.CTk):
     # Navegação
     # ------------------------------------------------------------------
 
+    def _show_initial_screen(self) -> None:
+        state = self._app_controller.state
+        if state.show_welcome:
+            self._update_sidebar_highlight(None)
+            self._welcome_frame.tkraise()
+            return
+        self._show_screen(state.active_screen or "Home")
+
     def _show_screen(self, name: str) -> None:
+        state = self._app_controller.select_screen(name)
+        self._update_sidebar_highlight(state.active_screen)
         frame = self._frames[name]
         if hasattr(frame, "on_show"):
             frame.on_show()
         frame.tkraise()
+
+    def _update_sidebar_highlight(self, active_screen: str | None) -> None:
+        for screen_name, btn in self._nav_buttons.items():
+            fg_color = _ACTIVE_NAV_COLOR if screen_name == active_screen else _INACTIVE_NAV_COLOR
+            btn.configure(fg_color=fg_color)
