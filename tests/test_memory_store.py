@@ -32,6 +32,22 @@ class TestMemoryStoreParse:
             ContextualMemory(note_name="Nota B", context="contexto da nota B"),
         ]
 
+    def test_extrai_multiplos_wikilinks_na_mesma_linha(self):
+        texto = "[[Nota A]] contexto A [[Nota B]] contexto B"
+
+        resultado = MemoryStore.parse(texto)
+
+        assert resultado == [
+            ContextualMemory(note_name="Nota A", context="contexto A"),
+            ContextualMemory(note_name="Nota B", context="contexto B"),
+        ]
+
+    def test_ignora_wikilink_sem_contexto_mesmo_com_espacos_ou_outro_wikilink(self):
+        assert MemoryStore.parse("[[Nota A]]   ") == []
+        assert MemoryStore.parse("[[Nota A]]   [[Nota B]] contexto B") == [
+            ContextualMemory(note_name="Nota B", context="contexto B")
+        ]
+
     def test_texto_sem_wikilinks_retorna_lista_vazia(self):
         assert MemoryStore.parse("texto simples sem nenhum link") == []
         assert MemoryStore.parse("") == []

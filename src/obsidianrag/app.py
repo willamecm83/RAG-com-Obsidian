@@ -21,6 +21,8 @@ import customtkinter as ctk
 from obsidianrag.config import Config
 from obsidianrag.core.embeddings import EmbeddingService
 from obsidianrag.core.home_controller import HomeDependencies
+from obsidianrag.core.memory_search_controller import MemorySearchDependencies
+from obsidianrag.core.memory_store import MemoryStore
 from obsidianrag.core.vector_db_controller import VectorDbDependencies
 from obsidianrag.core.vector_store import (
     IndexSummary,
@@ -32,6 +34,7 @@ from obsidianrag.core.vector_store import (
 from obsidianrag.ui.banco_vetorial_frame import BancoVetorialFrame
 from obsidianrag.ui.configuracoes_frame import ConfiguracoesFrame
 from obsidianrag.ui.home_frame import HomeFrame
+from obsidianrag.ui.memory_search_frame import MemorySearchFrame
 from obsidianrag.ui.placeholder_frame import PlaceholderFrame
 
 
@@ -41,7 +44,7 @@ class App(ctk.CTk):
     _SCREENS: list[tuple[str, str]] = [
         ("🏠", "Home"),
         ("🗄️", "Banco Vetorial"),
-        ("🗄️⚙️", "Banco Vetorial Config"),
+        ("🗄️⚙️", "Memory Search"),
         ("⚙️", "Configurações"),
     ]
 
@@ -98,23 +101,24 @@ class App(ctk.CTk):
         self._frames: dict[str, ctk.CTkFrame] = {}
 
         for _, name in self._SCREENS:
-            if name == "Home":
-                frame = HomeFrame(
-                    self._content,
-                    deps=self._build_home_dependencies(),
-                )
-            elif name == "Banco Vetorial":
-                frame = BancoVetorialFrame(
-                    self._content,
-                    deps=self._build_vector_db_dependencies(),
-                )
-            elif name == "Configurações":
-                frame = ConfiguracoesFrame(self._content, config=self._config)
-            else:
-                frame = PlaceholderFrame(self._content, label=name)
-
+            frame = self._create_screen_frame(name)
             frame.grid(row=0, column=0, sticky="nsew")
             self._frames[name] = frame
+
+    def _create_screen_frame(self, name: str) -> ctk.CTkFrame:
+        if name == "Home":
+            return HomeFrame(self._content, deps=self._build_home_dependencies())
+        if name == "Banco Vetorial":
+            return BancoVetorialFrame(
+                self._content, deps=self._build_vector_db_dependencies()
+            )
+        if name == "Memory Search":
+            return MemorySearchFrame(
+                self._content, deps=self._build_memory_search_dependencies()
+            )
+        if name == "Configurações":
+            return ConfiguracoesFrame(self._content, config=self._config)
+        return PlaceholderFrame(self._content, label=name)
 
     def _create_vector_store(self) -> VectorStore:
         return VectorStore(
@@ -154,6 +158,15 @@ class App(ctk.CTk):
             save_vault_path=self._config.save_vault_path,
             check_db_exists=self._has_existing_db,
             search_notes=_search_notes,
+        )
+
+    def _build_memory_search_dependencies(self) -> MemorySearchDependencies:
+        def _save_memories(vault_path: Path, text: str) -> list[Path]:
+            return MemoryStore(vault_path=vault_path).save(text)
+
+        return MemorySearchDependencies(
+            get_vault_path=lambda: self._config.vault_path,
+            save_memories=_save_memories,
         )
 
     # ------------------------------------------------------------------
